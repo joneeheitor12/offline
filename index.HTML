@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatório de Não Conformidades | Cloud Realtime</title>
+    <!-- Biblioteca XLSX para exportar e importar Excel (.xlsx / .xls) diretamente no navegador -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-card: #1e293b;
+            --bg-input: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-green: #10b981;
+            --accent-blue: #3b82f6;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --border-color: #475569;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-primary); color: var(--text-main); padding: 20px 12px; min-height: 100vh; }
+        
+        .header { 
+            max-width: 1200px; 
+            margin: 0 auto 16px auto; 
+            border-bottom: 2px solid var(--border-color); 
+            padding-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .header-title h1 { font-size: 1.4rem; color: var(--text-main); }
+        .header-title .subtitle { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+        
+        .status-cloud {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            border: 1px solid var(--accent-green);
+        }
+        .status-cloud.syncing {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-amber);
+            border-color: var(--accent-amber);
+        }
+
+        .header-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-tool {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #fff;
+            transition: opacity 0.2s;
+        }
+        .btn-tool:hover { opacity: 0.9; }
+        .btn-excel-exp { background-color: #10b981; }
+        .btn-excel-imp { background-color: #3b82f6; }
+
+        /* Barra de Controle de Período dos Indicadores */
+        .kpi-filter-bar {
+            max-width: 1200px;
+            margin: 0 auto 14px auto;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .filter-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .filter-controls label { font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin: 0; }
+        .filter-controls select, .filter-controls input {
+            padding: 6px 12px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .filter-controls select:focus, .filter-controls input:focus { border-color: var(--accent-blue); }
+
+        /* Painel Superior de Indicadores de Não Conformidades */
+        .kpi-container {
+            max-width: 1200px;
+            margin: 0 auto 20px auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+        .kpi-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            border-bottom: 4px solid var(--accent-blue);
+        }
+        .kpi-card h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 6px; }
+        .kpi-card p { font-size: 1.4rem; font-weight: 800; color: var(--text-main); }
+        .kpi-total { border-bottom-color: var(--accent-red); }
+        .kpi-total p { color: var(--accent-red); }
+        .kpi-modelos { border-bottom-color: var(--accent-amber); }
+        .kpi-modelos p { color: var(--accent-amber); }
+
+        .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px; }
+        @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+        
+        .card { background-color: var(--bg-card); border-radius: 12px; padding: 18px; border: 1px solid var(--border-color); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); margin-bottom: 16px; }
+        .card-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 14px; color: var(--accent-blue); border-bottom: 1px solid var(--border-color); padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .form-group { margin-bottom: 10px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
+        input[type="text"], input[type="date"], select { width: 100%; padding: 9px; background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: 6px; color: #ffffff; font-size: 0.9rem; }
+        input:focus, select:focus { outline: none; border-color: var(--accent-blue); }
+        
+        .car-item { background-color: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 10px; margin-bottom: 10px; position: relative; }
+        .car-info { font-size: 0.85rem; line-height: 1.4; padding-right: 120px; }
+        .car-chassi { font-weight: bold; color: var(--accent-amber); font-size: 0.95rem; }
+        .action-btns { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+        .btn-edit { background-color: var(--accent-amber); color: #000; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
+        .btn-remove { background-color: var(--accent-red); color: white; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
+        .btn-add-main { background-color: var(--accent-blue); color: white; border: none; border-radius: 8px; padding: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+        .btn-add-main.editing { background-color: var(--accent-amber); color: #000; }
+        .btn-reset { background-color: #ef4444; color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; font-weight: bold; cursor: pointer; }
+        
+        .preview-box { background-color: #0b141a; border-radius: 8px; padding: 16px; font-family: "Segoe UI", -apple-system, sans-serif; white-space: pre-wrap; word-break: break-word; font-size: 0.88rem; line-height: 1.45; color: #e9edef; border-left: 4px solid var(--accent-green); min-height: 440px; max-height: 600px; overflow-y: auto; }
+        .btn-group { display: flex; gap: 10px; margin-top: 14px; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-success { background-color: #25d366; color: #000; }
+        .btn-secondary { background-color: var(--accent-blue); color: #fff; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background-color: var(--accent-green); color: #000; padding: 10px 20px; border-radius: 6px; font-weight: bold; display: none; z-index: 1000; }
+
+        /* Modal de Exportação */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        .modal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            width: 90%;
+            max-width: 420px;
+            border-top: 5px solid var(--accent-green);
+        }
+        .modal-card h3 { margin: 0 0 14px 0; font-size: 1.1rem; color: #fff; }
+        .modal-card label { display: block; font-size: 0.8rem; font-weight: bold; margin-bottom: 6px; color: var(--text-muted); }
+        .modal-card select, .modal-card input { width: 100%; margin-bottom: 14px; }
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+        .btn-modal-cancel { background: var(--bg-input); color: #fff; border: 1px solid var(--border-color); padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .btn-modal-confirm { background: var(--accent-green); color: #000; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="header-title">
+            <h1>📋 RELATÓRIO DE NÃO CONFORMIDADES</h1>
+            <div class="subtitle">
+                <span>Lançamento diário com nuvem Firebase Realtime</span>
+                <span id="cloudStatus" class="status-cloud">● Nuvem Conectada</span>
+            </div>
+        </div>
+        
+        <!-- Botões de Extração e Upload Excel -->
+        <div class="header-tools">
+            <button class="btn-tool btn-excel-exp" onclick="abrirModalExportacao()">📊 Exportar Excel</button>
+            <button class="btn-tool btn-excel-imp" onclick="document.getElementById('inputArquivoExcel').click()">📥 Importar Excel</button>
+            <input type="file" id="inputArquivoExcel" accept=".xlsx, .xls, .csv" style="display: none;" onchange="importarDeExcel(event)">
+        </div>
+    </div>
+
+    <!-- Barra de Controle do Período dos Indicadores -->
+    <div class="kpi-filter-bar">
+        <div class="filter-controls">
+            <label>📊 Período dos Indicadores:</label>
+            <select id="kpiPeriodoSelect" onchange="tratarMudancaPeriodoKpi()">
+                <option value="DIA_SELECIONADO">Apenas o Dia Selecionado Abaixo</option>
+                <option value="HOJE">Lançamentos de Hoje</option>
+                <option value="MES_ATUAL">Todo Este Mês</option>
+                <option value="MES_ANTERIOR">Mês Anterior</option>
+                <option value="INTERVALO">Intervalo Personalizado...</option>
+                <option value="TOTAL_GERAL">Todo o Histórico Acumulado</option>
+            </select>
+
+            <div id="kpiCustomDates" style="display: none; gap: 8px; align-items: center;">
+                <label>De:</label>
+                <input type="date" id="kpiDataInicio" onchange="atualizarIndicadoresSuperiores()">
+                <label>Até:</label>
+                <input type="date" id="kpiDataFim" onchange="atualizarIndicadoresSuperiores()">
+            </div>
+        </div>
+
+        <div style="font-size: 0.8rem; color: var(--text-muted);" id="kpiPeriodoDescricao">
+            Visualizando dados do dia selecionado
+        </div>
+    </div>
+
+    <!-- Indicadores Superiores Dinâmicos -->
+    <div class="kpi-container">
+        <div class="kpi-card kpi-total">
+            <h3 id="kpi-card-titulo-total">⚠️ Total NCs no Período</h3>
+            <p id="kpi-total-periodo">0</p>
+        </div>
+        <div class="kpi-card">
+            <h3>🚗 HA2</h3>
+            <p id="kpi-ha2">0</p>
+        </div>
+        <div class="kpi-card">
+            <h3>🚙 SA6</h3>
+            <p id="kpi-sa6">0</p>
+        </div>
+        <div class="kpi-card">
+            <h3>⚡ EQE</h3>
+            <p id="kpi-eqe">0</p>
+        </div>
+        <div class="kpi-card">
+            <h3>🚘 SA2</h3>
+            <p id="kpi-sa2">0</p>
+        </div>
+        <div class="kpi-card kpi-modelos">
+            <h3>📈 Total Acumulado Geral</h3>
+            <p id="kpi-geral-acumulado">0 NCs</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div>
+            <div class="card">
+                <div class="card-title">
+                    <span>📅 Data do Relatório de Lançamento</span>
+                    <button class="btn-reset" onclick="limparTudo()">🧹 Limpar Dia</button>
+                </div>
+                <div class="form-group">
+                    <input type="date" id="dataReport" onchange="trocarData()">
+                </div>
+            </div>
+
+            <div class="card" style="border: 2px solid var(--accent-blue);">
+                <div class="card-title" id="form-title">➕ Inserir Novo Carro do Dia</div>
+                
+                <input type="hidden" id="edit_id" value="">
+
+                <div class="form-group">
+                    <label>Modelo do Veículo</label>
+                    <select id="input_modelo">
+                        <option value="HA2">HA2</option>
+                        <option value="SA6">SA6</option>
+                        <option value="EQE">EQE</option>
+                        <option value="SA2">SA2</option>
+                    </select>
+                </div>
+
+                <div class="form-group"><label>Chassi / Carro</label><input type="text" id="input_chassi" placeholder="Ex: VK079535"></div>
+                <div class="form-group"><label>Local da Não Conformidade</label><input type="text" id="input_local" placeholder="Ex: Moldura Coluna B (L/D)"></div>
+
+                <div class="form-row">
+                    <div class="form-group"><label>Não Conformidade</label><input type="text" id="input_nc" placeholder="Ex: Risco"></div>
+                    <div class="form-group"><label>Tratativa</label><input type="text" id="input_tratativa" placeholder="Ex: Pintura"></div>
+                </div>
+
+                <button class="btn-add-main" id="btn-submit" onclick="cadastrarCarro()">📥 Lançar no Relatório</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <span>📑 Veículos Lançados na Data</span>
+                    <span id="total-registros" style="font-size:0.85rem; color: var(--accent-amber);">0 itens</span>
+                </div>
+                <div id="lista-lancados"></div>
+            </div>
+        </div>
+
+        <div>
+            <div class="card" style="position: sticky; top: 20px;">
+                <div class="card-title">📱 Pré-visualização do Relatório (WhatsApp)</div>
+                <div id="preview" class="preview-box"></div>
+                <div class="btn-group">
+                    <button class="btn btn-success" onclick="copiarTexto()">📋 Copiar Mensagem</button>
+                    <button class="btn-secondary btn" onclick="enviarWhatsApp()">📲 Abrir no WhatsApp</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Seleção de Período ao Exportar Excel -->
+    <div id="modalExport" class="modal-overlay">
+        <div class="modal-card">
+            <h3>📊 Exportar Relatório para Excel</h3>
+            
+            <label>Selecione o período para extrair:</label>
+            <select id="exportPeriodoOpcao" onchange="tratarOpcaoModalExport()">
+                <option value="DIA_SELECIONADO">Apenas o Dia Selecionado no Relatório</option>
+                <option value="HOJE">Lançamentos de Hoje</option>
+                <option value="MES_ATUAL">Todo Este Mês</option>
+                <option value="MES_ANTERIOR">Mês Anterior</option>
+                <option value="INTERVALO">Intervalo de Datas (De / Até)</option>
+                <option value="TODOS">Todo o Histórico Acumulado</option>
+            </select>
+
+            <div id="wrapExportIntervalo" style="display: none; gap: 8px;">
+                <div style="flex:1;">
+                    <label>Data Início:</label>
+                    <input type="date" id="exportDataInicio">
+                </div>
+                <div style="flex:1;">
+                    <label>Data Fim:</label>
+                    <input type="date" id="exportDataFim">
+                </div>
+            </div>
+
+            <div class="modal-buttons">
+                <button class="btn-modal-cancel" onclick="fecharModalExportacao()">Cancelar</button>
+                <button class="btn-modal-confirm" onclick="executarExportacaoExcel()">📥 Baixar Planilha (.xlsx)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Texto copiado com sucesso!</div>
+
+    <!-- Firebase SDK (Módulos ES6 com Firestore e Analytics) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+        // Configuração do seu Projeto Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyD7E8LEykakKrSd9rZo5PRKJCJMn2OjwP0",
+            authDomain: "offline-bccb6.firebaseapp.com",
+            projectId: "offline-bccb6",
+            storageBucket: "offline-bccb6.firebasestorage.app",
+            messagingSenderId: "86368085943",
+            appId: "1:86368085943:web:2c4f1168a840945eeaaa32",
+            measurementId: "G-E2461X5W91"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const db = getFirestore(app);
+        const docRef = doc(db, "qualidade_infiltracao", "dados_relatorio");
+
+        const STORAGE_KEY = 'app_nao_conformidades_historico';
+        let historicoGeral = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+        let lancamentos = [];
+        let dataAtual = '';
+
+        // Ouvinte em tempo real da Nuvem (Sincroniza automaticamente entre todos que abrirem o site)
+        onSnapshot(docRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const dadosNuvem = docSnap.data().historico || {};
+                historicoGeral = dadosNuvem;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
+                trocarData(false);
+                setCloudStatus("● Nuvem Sincronizada", false);
+            }
+        }, (error) => {
+            console.warn("Modo Offline ativo:", error);
+            setCloudStatus("● Modo Offline (Local)", true);
+        });
+
+        function setCloudStatus(texto, isWarning) {
+            const statusEl = document.getElementById('cloudStatus');
+            if(statusEl) {
+                statusEl.innerText = texto;
+                statusEl.className = isWarning ? "status-cloud syncing" : "status-cloud";
+            }
+        }
+
+        async function sincronizarNuvem() {
+            setCloudStatus("● Salvando na Nuvem...", true);
+            try {
+                await setDoc(docRef, { 
+                    historico: historicoGeral, 
+                    ultima_atualizacao: new Date().toISOString() 
+                }, { merge: true });
+                setCloudStatus("● Nuvem Sincronizada", false);
+            } catch (e) {
+                console.error("Erro ao sincronizar com o Firebase:", e);
+                setCloudStatus("● Salvo Apenas no Navegador", true);
+            }
+        }
+
+        function obterDataAtualFormatada() {
+            const hoje = new Date();
+            const ano = hoje.getFullYear();
+            const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+            const dia = String(hoje.getDate()).padStart(2, '0');
+            return `${ano}-${mes}-${dia}`;
+        }
+
+        function formatarDataParaExibicao(dataIso) {
+            if (!dataIso) return '';
+            const partes = dataIso.split('-');
+            if (partes.length !== 3) return dataIso;
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        function salvarMemoria() {
+            if (!dataAtual) return;
+            historicoGeral[dataAtual] = lancamentos;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
+            atualizarIndicadoresSuperiores();
+            sincronizarNuvem();
+        }
+
+        window.trocarData = function(resetForm = true) {
+            if(resetForm) resetarFormulario();
+            dataAtual = document.getElementById('dataReport').value;
+            lancamentos = historicoGeral[dataAtual] || [];
+
+            renderizarLista();
+            atualizarPreview();
+            atualizarIndicadoresSuperiores();
+        };
+
+        window.tratarMudancaPeriodoKpi = function() {
+            const opc = document.getElementById('kpiPeriodoSelect').value;
+            const wrapCustom = document.getElementById('kpiCustomDates');
+            const desc = document.getElementById('kpiPeriodoDescricao');
+            const hoje = new Date();
+
+            wrapCustom.style.display = (opc === 'INTERVALO') ? 'flex' : 'none';
+
+            if (opc === 'DIA_SELECIONADO') {
+                desc.innerText = `Visualizando dados de ${formatarDataParaExibicao(dataAtual)}`;
+            } else if (opc === 'HOJE') {
+                desc.innerText = `Visualizando lançamentos de hoje (${formatarDataParaExibicao(obterDataAtualFormatada())})`;
+            } else if (opc === 'MES_ATUAL') {
+                desc.innerText = `Visualizando acumulado do mês (${hoje.getMonth() + 1}/${hoje.getFullYear()})`;
+            } else if (opc === 'MES_ANTERIOR') {
+                desc.innerText = "Visualizando acumulado do mês anterior";
+            } else if (opc === 'TOTAL_GERAL') {
+                desc.innerText = "Visualizando todo o histórico acumulado";
+            } else {
+                desc.innerText = "Visualizando período personalizado";
+            }
+
+            atualizarIndicadoresSuperiores();
+        };
+
+        function atualizarIndicadoresSuperiores() {
+            const opc = document.getElementById('kpiPeriodoSelect').value;
+            let itensFiltrados = [];
+            const hoje = new Date();
+
+            if (opc === 'DIA_SELECIONADO') {
+                itensFiltrados = historicoGeral[dataAtual] || [];
+                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs do Dia";
+            } else if (opc === 'HOJE') {
+                const hojeStr = obterDataAtualFormatada();
+                itensFiltrados = historicoGeral[hojeStr] || [];
+                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs de Hoje";
+            } else if (opc === 'MES_ATUAL') {
+                const anoMesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+                Object.keys(historicoGeral).forEach(dt => {
+                    if (dt.startsWith(anoMesAtual)) {
+                        itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
+                    }
+                });
+                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs do Mês";
+            } else if (opc === 'MES_ANTERIOR') {
+                let mesAnt = hoje.getMonth();
+                let anoAnt = hoje.getFullYear();
+                if (mesAnt === 0) { mesAnt = 12; anoAnt--; }
+                const anoMesAnt = `${anoAnt}-${String(mesAnt).padStart(2, '0')}`;
+                Object.keys(historicoGeral).forEach(dt => {
+                    if (dt.startsWith(anoMesAnt)) {
+                        itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
+                    }
+                });
+                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs Mês Ant.";
+            } else if (opc === 'INTERVALO') {
+                const dtInicio = document.getElementById('kpiDataInicio').value;
+                const dtFim = document.getElementById('kpiDataFim').value;
+                Object.keys(historicoGeral).forEach(dt => {
+                    if ((!dtInicio || dt >= dtInicio) && (!dtFim || dt <= dtFim)) {
+                        itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
+                    }
+                });
+                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total no Período";
+            } else {
+                Object.keys(historicoGeral).forEach(dt => {
+                    itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
+                });
+                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total Histórico";
+            }
+
+            const totalPeriodo = itensFiltrados.length;
+            const countHA2 = itensFiltrados.filter(i => i.modelo === 'HA2').length;
+            const countSA6 = itensFiltrados.filter(i => i.modelo === 'SA6').length;
+            const countEQE = itensFiltrados.filter(i => i.modelo === 'EQE').length;
+            const countSA2 = itensFiltrados.filter(i => i.modelo === 'SA2').length;
+
+            let totalGeralAcumulado = 0;
+            Object.keys(historicoGeral).forEach(dt => {
+                totalGeralAcumulado += (historicoGeral[dt] || []).length;
+            });
+
+            document.getElementById('kpi-total-periodo').innerText = totalPeriodo;
+            document.getElementById('kpi-ha2').innerText = countHA2;
+            document.getElementById('kpi-sa6').innerText = countSA6;
+            document.getElementById('kpi-eqe').innerText = countEQE;
+            document.getElementById('kpi-sa2').innerText = countSA2;
+            document.getElementById('kpi-geral-acumulado').innerText = `${totalGeralAcumulado} NCs`;
+        }
+
+        window.cadastrarCarro = function() {
+            if (!dataAtual) { alert("Selecione uma data válida!"); return; }
+
+            const editId = document.getElementById('edit_id').value;
+            const modelo = document.getElementById('input_modelo').value;
+            const chassi = document.getElementById('input_chassi').value.trim();
+            const local = document.getElementById('input_local').value.trim();
+            const nc = document.getElementById('input_nc').value.trim();
+            const tratativa = document.getElementById('input_tratativa').value.trim();
+
+            if (!chassi) { alert("Preencha ao menos o Chassi do veículo!"); return; }
+
+            if (editId) {
+                const index = lancamentos.findIndex(item => item.id == editId);
+                if (index !== -1) lancamentos[index] = { id: Number(editId), modelo, chassi, local, nc, tratativa };
+                resetarFormulario();
+            } else {
+                lancamentos.push({ id: Date.now(), modelo, chassi, local, nc, tratativa });
+                document.getElementById('input_chassi').value = '';
+                document.getElementById('input_local').value = '';
+                document.getElementById('input_nc').value = '';
+                document.getElementById('input_tratativa').value = '';
+                document.getElementById('input_chassi').focus();
+            }
+
+            renderizarLista();
+            salvarMemoria();
+            atualizarPreview();
+        };
+
+        window.prepararEdicao = function(id) {
+            const item = lancamentos.find(i => i.id === id);
+            if (!item) return;
+            document.getElementById('edit_id').value = item.id;
+            document.getElementById('input_modelo').value = item.modelo;
+            document.getElementById('input_chassi').value = item.chassi;
+            document.getElementById('input_local').value = item.local;
+            document.getElementById('input_nc').value = item.nc;
+            document.getElementById('input_tratativa').value = item.tratativa;
+
+            document.getElementById('form-title').innerText = "✏️ Editando Lançamento";
+            const btn = document.getElementById('btn-submit');
+            btn.innerText = "💾 Salvar Alteração";
+            btn.classList.add('editing');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        function resetarFormulario() {
+            document.getElementById('edit_id').value = '';
+            document.getElementById('input_chassi').value = '';
+            document.getElementById('input_local').value = '';
+            document.getElementById('input_nc').value = '';
+            document.getElementById('input_tratativa').value = '';
+            document.getElementById('form-title').innerText = "➕ Inserir Novo Carro do Dia";
+            const btn = document.getElementById('btn-submit');
+            btn.innerText = "📥 Lançar no Relatório";
+            btn.classList.remove('editing');
+        }
+
+        window.removerLancamento = function(id) {
+            lancamentos = lancamentos.filter(item => item.id !== id);
+            if (document.getElementById('edit_id').value == id) resetarFormulario();
+            renderizarLista();
+            salvarMemoria();
+            atualizarPreview();
+        };
+
+        function renderizarLista() {
+            const container = document.getElementById('lista-lancados');
+            container.innerHTML = '';
+            document.getElementById('total-registros').innerText = `${lancamentos.length} itens`;
+
+            if (lancamentos.length === 0) {
+                container.innerHTML = `<div style="color:var(--text-muted); font-size:0.85rem; text-align:center; padding:10px;">Nenhum veículo lançado em ${formatarDataParaExibicao(dataAtual)}.</div>`;
+                return;
+            }
+
+            lancamentos.forEach((item) => {
+                const div = document.createElement('div');
+                div.className = 'car-item';
+                div.innerHTML = `
+                    <div class="action-btns">
+                        <button class="btn-edit" onclick="prepararEdicao(${item.id})">✏️ Editar</button>
+                        <button class="btn-remove" onclick="removerLancamento(${item.id})">✕ Excluir</button>
+                    </div>
+                    <div class="car-info">
+                        <span class="car-chassi">[${item.modelo}] ${item.chassi}</span><br>
+                        <strong>Local:</strong> ${item.local || '-'}<br>
+                        <strong>NC:</strong> ${item.nc || '-'} | <strong>Tratativa:</strong> ${item.tratativa || '-'}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function gerarTextoWhatsApp() {
+            const dataFormatada = formatarDataParaExibicao(dataAtual);
+            const modelos = ['HA2', 'SA6', 'EQE', 'SA2'];
+            
+            let text = `📋 RELATÓRIO DE NC - ${dataFormatada} (${lancamentos.length} itens)\n`;
+
+            modelos.forEach(m => {
+                const itens = lancamentos.filter(item => item.modelo === m);
+                if (itens.length > 0) {
+                    text += `\n🔹 MODELO: ${m} (${itens.length})\n`;
+                    itens.forEach((i, idx) => {
+                        const local = i.local || '-';
+                        const nc = i.nc || '-';
+                        const trat = i.tratativa || '-';
+                        text += `${idx + 1}. ${i.chassi} | ${local} | ${nc} ➔ ${trat}\n`;
+                    });
+                }
+            });
+
+            text += `\n📊 Resumo: `;
+            const resumo = modelos
+                .map(m => {
+                    const qtd = lancamentos.filter(item => item.modelo === m).length;
+                    return qtd > 0 ? `${m}: ${qtd}` : null;
+                })
+                .filter(Boolean)
+                .join(' | ');
+
+            text += resumo || 'Sem lançamentos';
+            return text;
+        }
+
+        function atualizarPreview() {
+            document.getElementById('preview').innerText = gerarTextoWhatsApp();
+        }
+
+        window.limparTudo = function() {
+            if (!dataAtual) return;
+            const dataFormatada = formatarDataParaExibicao(dataAtual);
+            if (confirm(`Deseja apagar todos os lançamentos do dia ${dataFormatada}?`)) {
+                lancamentos = [];
+                delete historicoGeral[dataAtual];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
+
+                resetarFormulario();
+                renderizarLista();
+                atualizarPreview();
+                atualizarIndicadoresSuperiores();
+                sincronizarNuvem();
+            }
+        };
+
+        window.copiarTexto = function() {
+            const texto = gerarTextoWhatsApp();
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(texto)
+                    .then(() => exibirToast())
+                    .catch(() => alert("Texto copiado!"));
+            } else {
+                exibirToast();
+            }
+        };
+
+        function exibirToast() {
+            const toast = document.getElementById('toast');
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2000);
+        }
+
+        window.enviarWhatsApp = function() {
+            window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(gerarTextoWhatsApp()), '_blank');
+        };
+
+        window.abrirModalExportacao = function() {
+            document.getElementById('modalExport').style.display = 'flex';
+            tratarOpcaoModalExport();
+        };
+
+        window.fecharModalExportacao = function() {
+            document.getElementById('modalExport').style.display = 'none';
+        };
+
+        window.tratarOpcaoModalExport = function() {
+            const opc = document.getElementById('exportPeriodoOpcao').value;
+            document.getElementById('wrapExportIntervalo').style.display = (opc === 'INTERVALO') ? 'flex' : 'none';
+        };
+
+        window.executarExportacaoExcel = function() {
+            const opc = document.getElementById('exportPeriodoOpcao').value;
+            const hoje = new Date();
+            let listaFinal = [];
+            let nomeSufixo = "";
+
+            if (opc === 'DIA_SELECIONADO') {
+                (historicoGeral[dataAtual] || []).forEach(item => {
+                    listaFinal.push({ Data: formatarDataParaExibicao(dataAtual), Modelo: item.modelo, Chassi: item.chassi, Local: item.local, "Não Conformidade": item.nc, Tratativa: item.tratativa });
+                });
+                nomeSufixo = `Dia_${dataAtual}`;
+            } else if (opc === 'HOJE') {
+                const hojeStr = obterDataAtualFormatada();
+                (historicoGeral[hojeStr] || []).forEach(item => {
+                    listaFinal.push({ Data: formatarDataParaExibicao(hojeStr), Modelo: item.modelo, Chassi: item.chassi, Local: item.local, "Não Conformidade": item.nc, Tratativa: item.tratativa });
+                });
+                nomeSufixo = `Hoje_${hojeStr}`;
+            } else if (opc === 'MES_ATUAL') {
+                const anoMes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+                Object.keys(historicoGeral).sort().forEach(dt => {
+                    if (dt.startsWith(anoMes)) {
+                        (historicoGeral[dt] || []).forEach(item => {
+                            listaFinal.push({ Data: formatarDataParaExibicao(dt), Modelo: item.modelo, Chassi: item.chassi, Local: item.local, "Não Conformidade": item.nc, Tratativa: item.tratativa });
+                        });
+                    }
+                });
+                nomeSufixo = `Mes_${anoMes}`;
+            } else if (opc === 'MES_ANTERIOR') {
+                let mesAnt = hoje.getMonth();
+                let anoAnt = hoje.getFullYear();
+                if (mesAnt === 0) { mesAnt = 12; anoAnt--; }
+                const anoMesAnt = `${anoAnt}-${String(mesAnt).padStart(2, '0')}`;
+                Object.keys(historicoGeral).sort().forEach(dt => {
+                    if (dt.startsWith(anoMesAnt)) {
+                        (historicoGeral[dt] || []).forEach(item => {
+                            listaFinal.push({ Data: formatarDataParaExibicao(dt), Modelo: item.modelo, Chassi: item.chassi, Local: item.local, "Não Conformidade": item.nc, Tratativa: item.tratativa });
+                        });
+                    }
+                });
+                nomeSufixo = `Mes_Anterior`;
+            } else if (opc === 'INTERVALO') {
+                const dtIni = document.getElementById('exportDataInicio').value;
+                const dtFim = document.getElementById('exportDataFim').value;
+                if (!dtIni || !dtFim) { alert("Preencha as datas de Início e Fim!"); return; }
+                Object.keys(historicoGeral).sort().forEach(dt => {
+                    if (dt >= dtIni && dt <= dtFim) {
+                        (historicoGeral[dt] || []).forEach(item => {
+                            listaFinal.push({ Data: formatarDataParaExibicao(dt), Modelo: item.modelo, Chassi: item.chassi, Local: item.local, "Não Conformidade": item.nc, Tratativa: item.tratativa });
+                        });
+                    }
+                });
+                nomeSufixo = `${dtIni}_a_${dtFim}`;
+            } else {
+                Object.keys(historicoGeral).sort().forEach(dt => {
+                    (historicoGeral[dt] || []).forEach(item => {
+                        listaFinal.push({ Data: formatarDataParaExibicao(dt), Modelo: item.modelo, Chassi: item.chassi, Local: item.local, "Não Conformidade": item.nc, Tratativa: item.tratativa });
+                    });
+                });
+                nomeSufixo = "Historico_Geral";
+            }
+
+            if (listaFinal.length === 0) {
+                alert("Nenhum lançamento encontrado para o período selecionado.");
+                return;
+            }
+
+            const planilha = XLSX.utils.json_to_sheet(listaFinal);
+            const livro = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(livro, planilha, "Não Conformidades");
+
+            planilha['!cols'] = [
+                { wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 30 }, { wch: 25 }, { wch: 20 }
+            ];
+
+            XLSX.writeFile(livro, `Relatorio_NC_${nomeSufixo}.xlsx`);
+            fecharModalExportacao();
+        };
+
+        window.importarDeExcel = function(event) {
+            const input = event.target;
+            if (!input.files.length) return;
+
+            const arquivo = input.files[0];
+            const leitor = new FileReader();
+
+            leitor.onload = function(e) {
+                try {
+                    const dadosBinarios = e.target.result;
+                    const livro = XLSX.read(dadosBinarios, { type: 'binary' });
+                    const primeiraAba = livro.SheetNames[0];
+                    const planilha = livro.Sheets[primeiraAba];
+                    const linhasJson = XLSX.utils.sheet_to_json(planilha);
+
+                    if (!linhasJson.length) throw new Error("Planilha vazia.");
+
+                    let contadorImportados = 0;
+
+                    linhasJson.forEach(linha => {
+                        let dataCrua = linha["Data"] || linha["data"] || "";
+                        let dataIso = "";
+
+                        if (typeof dataCrua === 'string' && dataCrua.includes('/')) {
+                            const partes = dataCrua.split('/');
+                            if (partes.length === 3) dataIso = `${partes[2]}-${partes[1].padStart(2, '0')}-${partes[0].padStart(2, '0')}`;
+                        } else if (typeof dataCrua === 'string' && dataCrua.includes('-')) {
+                            dataIso = dataCrua;
+                        } else if (typeof dataCrua === 'number') {
+                            const jsDate = new Date(Math.round((dataCrua - 25569) * 86400 * 1000));
+                            dataIso = jsDate.toISOString().slice(0, 10);
+                        }
+
+                        if (!dataIso) dataIso = obterDataAtualFormatada();
+
+                        const item = {
+                            id: Date.now() + Math.random(),
+                            modelo: linha["Modelo"] || linha["modelo"] || "HA2",
+                            chassi: String(linha["Chassi"] || linha["chassi"] || "").trim(),
+                            local: String(linha["Local"] || linha["local"] || "").trim(),
+                            nc: String(linha["Não Conformidade"] || linha["Nao Conformidade"] || linha["nc"] || "").trim(),
+                            tratativa: String(linha["Tratativa"] || linha["tratativa"] || "").trim()
+                        };
+
+                        if (item.chassi) {
+                            if (!historicoGeral[dataIso]) historicoGeral[dataIso] = [];
+                            historicoGeral[dataIso].push(item);
+                            contadorImportados++;
+                        }
+                    });
+
+                    if (contadorImportados > 0) {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
+                        trocarData();
+                        sincronizarNuvem();
+                        alert(`Sucesso! ${contadorImportados} lançamentos foram importados e sincronizados.`);
+                    }
+                } catch (err) {
+                    alert("Erro ao ler o arquivo Excel.");
+                    console.error(err);
+                }
+                input.value = "";
+            };
+
+            leitor.readAsBinaryString(arquivo);
+        };
+
+        // Inicialização
+        const campoData = document.getElementById('dataReport');
+        if (!campoData.value) {
+            campoData.value = obterDataAtualFormatada();
+        }
+        trocarData();
+    </script>
+</body>
+</html>
