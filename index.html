@@ -107,7 +107,7 @@
             max-width: 1200px;
             margin: 0 auto 20px auto;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
             gap: 12px;
         }
         .kpi-card {
@@ -249,8 +249,12 @@
             <h3>🚘 SA2</h3>
             <p id="kpi-sa2">0</p>
         </div>
+        <div class="kpi-card">
+            <h3>🚙 SC3H</h3>
+            <p id="kpi-sc3h">0</p>
+        </div>
         <div class="kpi-card kpi-modelos">
-            <h3>📈 Total Acumulado Geral</h3>
+            <h3>📈 Acumulado Geral</h3>
             <p id="kpi-geral-acumulado">0 NCs</p>
         </div>
     </div>
@@ -279,6 +283,7 @@
                         <option value="SA6">SA6</option>
                         <option value="EQE">EQE</option>
                         <option value="SA2">SA2</option>
+                        <option value="SC3H">SC3H</option>
                     </select>
                 </div>
 
@@ -522,6 +527,7 @@
             const countSA6 = itensFiltrados.filter(i => i.modelo === 'SA6').length;
             const countEQE = itensFiltrados.filter(i => i.modelo === 'EQE').length;
             const countSA2 = itensFiltrados.filter(i => i.modelo === 'SA2').length;
+            const countSC3H = itensFiltrados.filter(i => i.modelo === 'SC3H').length;
 
             let totalGeralAcumulado = 0;
             Object.keys(historicoGeral).forEach(dt => {
@@ -533,6 +539,7 @@
             document.getElementById('kpi-sa6').innerText = countSA6;
             document.getElementById('kpi-eqe').innerText = countEQE;
             document.getElementById('kpi-sa2').innerText = countSA2;
+            document.getElementById('kpi-sc3h').innerText = countSC3H;
             document.getElementById('kpi-geral-acumulado').innerText = `${totalGeralAcumulado} NCs`;
         }
 
@@ -633,7 +640,7 @@
 
         function gerarTextoWhatsApp() {
             const dataFormatada = formatarDataParaExibicao(dataAtual);
-            const modelos = ['HA2', 'SA6', 'EQE', 'SA2'];
+            const modelos = ['HA2', 'SA6', 'EQE', 'SA2', 'SC3H'];
             
             let text = `📋 RELATÓRIO DE NC - ${dataFormatada} (${lancamentos.length} itens)\n`;
 
