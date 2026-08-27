@@ -143,8 +143,13 @@
         .action-btns { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
         .btn-edit { background-color: var(--accent-amber); color: #000; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
         .btn-remove { background-color: var(--accent-red); color: white; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
-        .btn-add-main { background-color: var(--accent-blue); color: white; border: none; border-radius: 8px; padding: 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+        
+        .btn-add-main { background-color: var(--accent-blue); color: white; border: none; border-radius: 8px; padding: 11px; font-size: 0.9rem; font-weight: 600; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
         .btn-add-main.editing { background-color: var(--accent-amber); color: #000; }
+        
+        .btn-parcial { background-color: var(--accent-amber); color: #000; border: none; border-radius: 8px; padding: 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; }
+        .btn-parcial:hover { opacity: 0.9; }
+
         .btn-reset { background-color: #ef4444; color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; font-weight: bold; cursor: pointer; }
         
         .preview-box { background-color: #0b141a; border-radius: 8px; padding: 16px; font-family: "Segoe UI", -apple-system, sans-serif; white-space: pre-wrap; word-break: break-word; font-size: 0.88rem; line-height: 1.45; color: #e9edef; border-left: 4px solid var(--accent-green); min-height: 440px; max-height: 600px; overflow-y: auto; }
@@ -272,7 +277,10 @@
             </div>
 
             <div class="card" style="border: 2px solid var(--accent-blue);">
-                <div class="card-title" id="form-title">➕ Inserir Novo Carro do Dia</div>
+                <div class="card-title" id="form-title">
+                    <span>➕ Inserir Novo Carro do Dia</span>
+                    <button type="button" class="btn-reset" style="font-size: 0.75rem; padding: 4px 8px; background: #64748b;" onclick="resetarFormularioTotal()">🔄 Novo Chassi</button>
+                </div>
                 
                 <input type="hidden" id="edit_id" value="">
 
@@ -292,11 +300,31 @@
                 <div class="form-group"><label>Local da Não Conformidade</label><input type="text" id="input_local" placeholder="Ex: Moldura Coluna B (L/D)"></div>
 
                 <div class="form-row">
-                    <div class="form-group"><label>Não Conformidade</label><input type="text" id="input_nc" placeholder="Ex: Risco"></div>
-                    <div class="form-group"><label>Tratativa</label><input type="text" id="input_tratativa" placeholder="Ex: Pintura"></div>
+                    <div class="form-group">
+                        <label>Não Conformidade</label>
+                        <select id="input_nc">
+                            <option value="">Selecione...</option>
+                            <option value="Amassado">Amassado</option>
+                            <option value="Risco">Risco</option>
+                            <option value="Risco de caneta">Risco de caneta</option>
+                            <option value="Danificado">Danificado</option>
+                            <option value="Mancha">Mancha</option>
+                            <option value="Sujidade">Sujidade</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Tratativa</label>
+                        <select id="input_tratativa">
+                            <option value="">Selecione...</option>
+                            <option value="Pintura">Pintura</option>
+                            <option value="Martelinho">Martelinho</option>
+                            <option value="Polimento">Polimento</option>
+                        </select>
+                    </div>
                 </div>
 
-                <button class="btn-add-main" id="btn-submit" onclick="cadastrarCarro()">📥 Lançar no Relatório</button>
+                <button class="btn-parcial" onclick="salvarParcial()">💾 Salvar Parcialmente (Fixar Chassi)</button>
+                <button class="btn-add-main" id="btn-submit" onclick="cadastrarCarro()">📥 Lançar e Concluir no Relatório</button>
             </div>
 
             <div class="card">
@@ -382,7 +410,7 @@
         let lancamentos = [];
         let dataAtual = '';
 
-        // Ouvinte em tempo real da Nuvem (Sincroniza automaticamente entre todos que abrirem o site)
+        // Ouvinte em tempo real da Nuvem
         onSnapshot(docRef, (docSnap) => {
             if (docSnap.exists()) {
                 const dadosNuvem = docSnap.data().historico || {};
@@ -442,7 +470,7 @@
         }
 
         window.trocarData = function(resetForm = true) {
-            if(resetForm) resetarFormulario();
+            if(resetForm) resetarFormularioTotal();
             dataAtual = document.getElementById('dataReport').value;
             lancamentos = historicoGeral[dataAtual] || [];
 
@@ -455,10 +483,8 @@
             const chassiInput = document.getElementById('input_chassi').value.trim().toUpperCase();
             if (!chassiInput) return;
 
-            // Procura se já existe um lançamento com esse chassi na data atual
             const existente = lancamentos.find(item => item.chassi.toUpperCase() === chassiInput);
             if (existente) {
-                // Preenche automaticamente o modelo correspondente ao chassi já informado
                 document.getElementById('input_modelo').value = existente.modelo;
             }
         };
@@ -556,6 +582,35 @@
             document.getElementById('kpi-geral-acumulado').innerText = `${totalGeralAcumulado} NCs`;
         }
 
+        window.salvarParcial = function() {
+            if (!dataAtual) { alert("Selecione uma data válida!"); return; }
+
+            const editId = document.getElementById('edit_id').value;
+            const modelo = document.getElementById('input_modelo').value;
+            const chassi = document.getElementById('input_chassi').value.trim();
+            const local = document.getElementById('input_local').value.trim();
+            const nc = document.getElementById('input_nc').value;
+            const tratativa = document.getElementById('input_tratativa').value;
+
+            if (!chassi) { alert("Preencha ao menos o Chassi do veículo!"); return; }
+
+            if (editId) {
+                const index = lancamentos.findIndex(item => item.id == editId);
+                if (index !== -1) lancamentos[index] = { id: Number(editId), modelo, chassi, local, nc, tratativa };
+                resetarFormularioTotal();
+            } else {
+                lancamentos.push({ id: Date.now(), modelo, chassi, local, nc, tratativa });
+                document.getElementById('input_local').value = '';
+                document.getElementById('input_nc').value = '';
+                document.getElementById('input_tratativa').value = '';
+                document.getElementById('input_local').focus();
+            }
+
+            renderizarLista();
+            salvarMemoria();
+            atualizarPreview();
+        };
+
         window.cadastrarCarro = function() {
             if (!dataAtual) { alert("Selecione uma data válida!"); return; }
 
@@ -563,24 +618,19 @@
             const modelo = document.getElementById('input_modelo').value;
             const chassi = document.getElementById('input_chassi').value.trim();
             const local = document.getElementById('input_local').value.trim();
-            const nc = document.getElementById('input_nc').value.trim();
-            const tratativa = document.getElementById('input_tratativa').value.trim();
+            const nc = document.getElementById('input_nc').value;
+            const tratativa = document.getElementById('input_tratativa').value;
 
             if (!chassi) { alert("Preencha ao menos o Chassi do veículo!"); return; }
 
             if (editId) {
                 const index = lancamentos.findIndex(item => item.id == editId);
                 if (index !== -1) lancamentos[index] = { id: Number(editId), modelo, chassi, local, nc, tratativa };
-                resetarFormulario();
             } else {
                 lancamentos.push({ id: Date.now(), modelo, chassi, local, nc, tratativa });
-                // Mantém o Chassi e Modelo preenchidos para facilitar o lançamento do próximo defeito na mesma VIN
-                document.getElementById('input_local').value = '';
-                document.getElementById('input_nc').value = '';
-                document.getElementById('input_tratativa').value = '';
-                document.getElementById('input_local').focus();
             }
 
+            resetarFormularioTotal();
             renderizarLista();
             salvarMemoria();
             atualizarPreview();
@@ -596,28 +646,28 @@
             document.getElementById('input_nc').value = item.nc;
             document.getElementById('input_tratativa').value = item.tratativa;
 
-            document.getElementById('form-title').innerText = "✏️ Editando Lançamento";
+            document.getElementById('form-title').innerHTML = `<span>✏️ Editando Lançamento</span><button type="button" class="btn-reset" style="font-size: 0.75rem; padding: 4px 8px; background: #64748b;" onclick="resetarFormularioTotal()">🔄 Cancelar</button>`;
             const btn = document.getElementById('btn-submit');
             btn.innerText = "💾 Salvar Alteração";
             btn.classList.add('editing');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
-        function resetarFormulario() {
+        window.resetarFormularioTotal = function() {
             document.getElementById('edit_id').value = '';
             document.getElementById('input_chassi').value = '';
             document.getElementById('input_local').value = '';
             document.getElementById('input_nc').value = '';
             document.getElementById('input_tratativa').value = '';
-            document.getElementById('form-title').innerText = "➕ Inserir Novo Carro do Dia";
+            document.getElementById('form-title').innerHTML = `<span>➕ Inserir Novo Carro do Dia</span><button type="button" class="btn-reset" style="font-size: 0.75rem; padding: 4px 8px; background: #64748b;" onclick="resetarFormularioTotal()">🔄 Novo Chassi</button>`;
             const btn = document.getElementById('btn-submit');
-            btn.innerText = "📥 Lançar no Relatório";
+            btn.innerText = "📥 Lançar e Concluir no Relatório";
             btn.classList.remove('editing');
-        }
+        };
 
         window.removerLancamento = function(id) {
             lancamentos = lancamentos.filter(item => item.id !== id);
-            if (document.getElementById('edit_id').value == id) resetarFormulario();
+            if (document.getElementById('edit_id').value == id) resetarFormularioTotal();
             renderizarLista();
             salvarMemoria();
             atualizarPreview();
@@ -662,7 +712,6 @@
                 if (itens.length > 0) {
                     text += `\n🔹 MODELO: ${m} (${itens.length})\n`;
                     
-                    // Agrupa por chassi para organizar múltiplos defeitos na mesma VIN de forma limpa
                     const porChassi = {};
                     itens.forEach(i => {
                         if (!porChassi[i.chassi]) porChassi[i.chassi] = [];
@@ -711,7 +760,7 @@
                 delete historicoGeral[dataAtual];
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
 
-                resetarFormulario();
+                resetarFormularioTotal();
                 renderizarLista();
                 atualizarPreview();
                 atualizarIndicadoresSuperiores();
