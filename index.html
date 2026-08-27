@@ -276,6 +276,8 @@
                 
                 <input type="hidden" id="edit_id" value="">
 
+                <div class="form-group"><label>Chassi / Carro</label><input type="text" id="input_chassi" placeholder="Ex: VK079535" onblur="verificarChassiExistente()"></div>
+
                 <div class="form-group">
                     <label>Modelo do Veículo</label>
                     <select id="input_modelo">
@@ -287,7 +289,6 @@
                     </select>
                 </div>
 
-                <div class="form-group"><label>Chassi / Carro</label><input type="text" id="input_chassi" placeholder="Ex: VK079535"></div>
                 <div class="form-group"><label>Local da Não Conformidade</label><input type="text" id="input_local" placeholder="Ex: Moldura Coluna B (L/D)"></div>
 
                 <div class="form-row">
@@ -450,6 +451,18 @@
             atualizarIndicadoresSuperiores();
         };
 
+        window.verificarChassiExistente = function() {
+            const chassiInput = document.getElementById('input_chassi').value.trim().toUpperCase();
+            if (!chassiInput) return;
+
+            // Procura se já existe um lançamento com esse chassi na data atual
+            const existente = lancamentos.find(item => item.chassi.toUpperCase() === chassiInput);
+            if (existente) {
+                // Preenche automaticamente o modelo correspondente ao chassi já informado
+                document.getElementById('input_modelo').value = existente.modelo;
+            }
+        };
+
         window.tratarMudancaPeriodoKpi = function() {
             const opc = document.getElementById('kpiPeriodoSelect').value;
             const wrapCustom = document.getElementById('kpiCustomDates');
@@ -561,11 +574,11 @@
                 resetarFormulario();
             } else {
                 lancamentos.push({ id: Date.now(), modelo, chassi, local, nc, tratativa });
-                document.getElementById('input_chassi').value = '';
+                // Mantém o Chassi e Modelo preenchidos para facilitar o lançamento do próximo defeito na mesma VIN
                 document.getElementById('input_local').value = '';
                 document.getElementById('input_nc').value = '';
                 document.getElementById('input_tratativa').value = '';
-                document.getElementById('input_chassi').focus();
+                document.getElementById('input_local').focus();
             }
 
             renderizarLista();
@@ -648,11 +661,27 @@
                 const itens = lancamentos.filter(item => item.modelo === m);
                 if (itens.length > 0) {
                     text += `\n🔹 MODELO: ${m} (${itens.length})\n`;
-                    itens.forEach((i, idx) => {
-                        const local = i.local || '-';
-                        const nc = i.nc || '-';
-                        const trat = i.tratativa || '-';
-                        text += `${idx + 1}. ${i.chassi} | ${local} | ${nc} ➔ ${trat}\n`;
+                    
+                    // Agrupa por chassi para organizar múltiplos defeitos na mesma VIN de forma limpa
+                    const porChassi = {};
+                    itens.forEach(i => {
+                        if (!porChassi[i.chassi]) porChassi[i.chassi] = [];
+                        porChassi[i.chassi].push(i);
+                    });
+
+                    let contador = 1;
+                    Object.keys(porChassi).forEach(chassi => {
+                        const listaDefeitos = porChassi[chassi];
+                        if (listaDefeitos.length === 1) {
+                            const i = listaDefeitos[0];
+                            text += `${contador}. ${chassi} | ${i.local || '-'} | ${i.nc || '-'} ➔ ${i.tratativa || '-'}\n`;
+                        } else {
+                            text += `${contador}. ${chassi}:\n`;
+                            listaDefeitos.forEach((i, idx) => {
+                                text += `   - [${idx + 1}] ${i.local || '-'} | ${i.nc || '-'} ➔ ${i.tratativa || '-'}\n`;
+                            });
+                        }
+                        contador++;
                     });
                 }
             });
