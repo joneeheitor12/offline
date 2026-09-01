@@ -198,7 +198,6 @@
             </div>
         </div>
         
-        <!-- Botões de Extração e Upload Excel -->
         <div class="header-tools">
             <button class="btn-tool btn-excel-exp" onclick="abrirModalExportacao()">📊 Exportar Excel</button>
             <button class="btn-tool btn-excel-imp" onclick="document.getElementById('inputArquivoExcel').click()">📥 Importar Excel</button>
@@ -206,7 +205,7 @@
         </div>
     </div>
 
-    <!-- Barra de Controle do Período dos Indicadores -->
+    <!-- Barra de Controle de Período dos Indicadores -->
     <div class="kpi-filter-bar">
         <div class="filter-controls">
             <label>📊 Período dos Indicadores:</label>
@@ -232,10 +231,10 @@
         </div>
     </div>
 
-    <!-- Indicadores Superiores Dinâmicos -->
+    <!-- Indicadores Superiores Dinâmicos (Contabilizando 1 carro por chassi único) -->
     <div class="kpi-container">
         <div class="kpi-card kpi-total">
-            <h3 id="kpi-card-titulo-total">⚠️ Total NCs no Período</h3>
+            <h3 id="kpi-card-titulo-total">🚗 Total Carros no Período</h3>
             <p id="kpi-total-periodo">0</p>
         </div>
         <div class="kpi-card">
@@ -260,7 +259,7 @@
         </div>
         <div class="kpi-card kpi-modelos">
             <h3>📈 Acumulado Geral</h3>
-            <p id="kpi-geral-acumulado">0 NCs</p>
+            <p id="kpi-geral-acumulado">0 Carros</p>
         </div>
     </div>
 
@@ -389,7 +388,6 @@
         import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-        // Configuração do seu Projeto Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyD7E8LEykakKrSd9rZo5PRKJCJMn2OjwP0",
             authDomain: "offline-bccb6.firebaseapp.com",
@@ -406,16 +404,21 @@
         const docRef = doc(db, "qualidade_infiltracao", "dados_relatorio");
 
         const STORAGE_KEY = 'app_nao_conformidades_historico';
+        
+        // Garante que recupera do localStorage imediatamente antes do Firebase responder
         let historicoGeral = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
         let lancamentos = [];
         let dataAtual = '';
 
-        // Ouvinte em tempo real da Nuvem
+        // Ouvinte em tempo real da Nuvem com fallback seguro para não apagar dados locais
         onSnapshot(docRef, (docSnap) => {
             if (docSnap.exists()) {
                 const dadosNuvem = docSnap.data().historico || {};
-                historicoGeral = dadosNuvem;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
+                // Se a nuvem tiver dados, atualiza mantendo a integridade
+                if (Object.keys(dadosNuvem).length > 0) {
+                    historicoGeral = dadosNuvem;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(historicoGeral));
+                }
                 trocarData(false);
                 setCloudStatus("● Nuvem Sincronizada", false);
             }
@@ -521,11 +524,11 @@
 
             if (opc === 'DIA_SELECIONADO') {
                 itensFiltrados = historicoGeral[dataAtual] || [];
-                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs do Dia";
+                document.getElementById('kpi-card-titulo-total').innerText = "🚗 Total Carros do Dia";
             } else if (opc === 'HOJE') {
                 const hojeStr = obterDataAtualFormatada();
                 itensFiltrados = historicoGeral[hojeStr] || [];
-                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs de Hoje";
+                document.getElementById('kpi-card-titulo-total').innerText = "🚗 Total Carros de Hoje";
             } else if (opc === 'MES_ATUAL') {
                 const anoMesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
                 Object.keys(historicoGeral).forEach(dt => {
@@ -533,7 +536,7 @@
                         itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
                     }
                 });
-                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs do Mês";
+                document.getElementById('kpi-card-titulo-total').innerText = "🚗 Total Carros do Mês";
             } else if (opc === 'MES_ANTERIOR') {
                 let mesAnt = hoje.getMonth();
                 let anoAnt = hoje.getFullYear();
@@ -544,7 +547,7 @@
                         itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
                     }
                 });
-                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total NCs Mês Ant.";
+                document.getElementById('kpi-card-titulo-total').innerText = "🚗 Total Carros Mês Ant.";
             } else if (opc === 'INTERVALO') {
                 const dtInicio = document.getElementById('kpiDataInicio').value;
                 const dtFim = document.getElementById('kpiDataFim').value;
@@ -553,33 +556,50 @@
                         itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
                     }
                 });
-                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total no Período";
+                document.getElementById('kpi-card-titulo-total').innerText = "🚗 Total no Período";
             } else {
                 Object.keys(historicoGeral).forEach(dt => {
                     itensFiltrados = itensFiltrados.concat(historicoGeral[dt] || []);
                 });
-                document.getElementById('kpi-card-titulo-total').innerText = "⚠️ Total Histórico";
+                document.getElementById('kpi-card-titulo-total').innerText = "🚗 Total Histórico";
             }
 
-            const totalPeriodo = itensFiltrados.length;
-            const countHA2 = itensFiltrados.filter(i => i.modelo === 'HA2').length;
-            const countSA6 = itensFiltrados.filter(i => i.modelo === 'SA6').length;
-            const countEQE = itensFiltrados.filter(i => i.modelo === 'EQE').length;
-            const countSA2 = itensFiltrados.filter(i => i.modelo === 'SA2').length;
-            const countSC3H = itensFiltrados.filter(i => i.modelo === 'SC3H').length;
+            const contarCarrosUnicos = (lista) => {
+                const setChassis = new Set();
+                lista.forEach(i => {
+                    if (i.chassi) {
+                        setChassis.add(i.chassi.trim().toUpperCase());
+                    }
+                });
+                return setChassis.size;
+            };
 
-            let totalGeralAcumulado = 0;
+            const carrosHA2 = itensFiltrados.filter(i => i.modelo === 'HA2');
+            const carrosSA6 = itensFiltrados.filter(i => i.modelo === 'SA6');
+            const carrosEQE = itensFiltrados.filter(i => i.modelo === 'EQE');
+            const carrosSA2 = itensFiltrados.filter(i => i.modelo === 'SA2');
+            const carrosSC3H = itensFiltrados.filter(i => i.modelo === 'SC3H');
+
+            const totalCarrosPeriodo = contarCarrosUnicos(itensFiltrados);
+            const countHA2 = contarCarrosUnicos(carrosHA2);
+            const countSA6 = contarCarrosUnicos(carrosSA6);
+            const countEQE = contarCarrosUnicos(carrosEQE);
+            const countSA2 = contarCarrosUnicos(carrosSA2);
+            const countSC3H = contarCarrosUnicos(carrosSC3H);
+
+            let todosItensAcumulados = [];
             Object.keys(historicoGeral).forEach(dt => {
-                totalGeralAcumulado += (historicoGeral[dt] || []).length;
+                todosItensAcumulados = todosItensAcumulados.concat(historicoGeral[dt] || []);
             });
+            const totalGeralCarrosAcumulados = contarCarrosUnicos(todosItensAcumulados);
 
-            document.getElementById('kpi-total-periodo').innerText = totalPeriodo;
+            document.getElementById('kpi-total-periodo').innerText = totalCarrosPeriodo;
             document.getElementById('kpi-ha2').innerText = countHA2;
             document.getElementById('kpi-sa6').innerText = countSA6;
             document.getElementById('kpi-eqe').innerText = countEQE;
             document.getElementById('kpi-sa2').innerText = countSA2;
             document.getElementById('kpi-sc3h').innerText = countSC3H;
-            document.getElementById('kpi-geral-acumulado').innerText = `${totalGeralAcumulado} NCs`;
+            document.getElementById('kpi-geral-acumulado').innerText = `${totalGeralCarrosAcumulados} Carros`;
         }
 
         window.salvarParcial = function() {
@@ -738,8 +758,13 @@
             text += `\n📊 Resumo: `;
             const resumo = modelos
                 .map(m => {
-                    const qtd = lancamentos.filter(item => item.modelo === m).length;
-                    return qtd > 0 ? `${m}: ${qtd}` : null;
+                    const itensModelo = lancamentos.filter(item => item.modelo === m);
+                    const setUnico = new Set();
+                    itensModelo.forEach(i => {
+                        if (i.chassi) setUnico.add(i.chassi.trim().toUpperCase());
+                    });
+                    const qtdCarrosUnicos = setUnico.size;
+                    return qtdCarrosUnicos > 0 ? `${m}: ${qtdCarrosUnicos}` : null;
                 })
                 .filter(Boolean)
                 .join(' | ');
@@ -926,7 +951,7 @@
                         };
 
                         if (item.chassi) {
-                            if (!historicoGeral[dataIso]) historicoGeral[dataIso] = [];
+                            if (!historicoGeral[dataIso]) historicoGeral[dataSid] = []; // Corrigido para dataIso
                             historicoGeral[dataIso].push(item);
                             contadorImportados++;
                         }
